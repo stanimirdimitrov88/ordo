@@ -1,0 +1,215 @@
+.recall-panel {
+  max-width: 860px;
+  width: 100%;
+  margin: 0 auto;
+  padding: clamp(20px, 4vw, 48px);
+  color: inherit;
+}
+.recall-panel h2,
+.recall-panel h3,
+.recall-panel h4,
+.recall-panel p {
+  margin: 0;
+}
+.recall-panel h2 {
+  font-size: clamp(2rem, 4vw, 3rem);
+  line-height: 1.1;
+  letter-spacing: -0.055em;
+  font-weight: 500;
+}
+.recall-panel h3 {
+  font-size: 1.2rem;
+  line-height: 1.45;
+}
+.recall-panel h4 {
+  font-size: 1rem;
+}
+.recall-panel .recall-count,
+.recall-panel small {
+  font-size: 0.78rem;
+  opacity: 0.72;
+}
+.recall-head,
+.recall-history header,
+.recall-generator summary,
+.recall-busy,
+.recall-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.recall-head {
+  padding-bottom: 1.75rem;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+}
+.recall-panel .recall-head p {
+  margin-bottom: 0.45rem;
+}
+.recall-panel > * + * {
+  margin-top: 1.25rem;
+}
+.recall-card,
+.recall-empty {
+  padding: clamp(18px, 3vw, 32px);
+  background: color-mix(in srgb, currentColor 3%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  border-radius: 12px;
+}
+.recall-card {
+  display: grid;
+  gap: 1.1rem;
+}
+.recall-card h3 {
+  font-size: clamp(1.25rem, 2.4vw, 1.65rem);
+  font-weight: 520;
+}
+.recall-empty {
+  display: grid;
+  justify-items: start;
+  gap: 0.7rem;
+}
+.recall-panel button,
+.recall-panel select,
+.recall-panel input,
+.recall-panel textarea {
+  font: inherit;
+}
+.recall-panel button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 0.45rem 0.8rem;
+  color: inherit;
+  background: transparent;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  cursor: pointer;
+}
+.recall-panel button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.recall-panel button:not(:disabled):hover,
+.recall-panel button[aria-pressed="true"] {
+  background: color-mix(in srgb, currentColor 11%, transparent);
+}
+.recall-panel .recall-primary {
+  background: #315640;
+  color: white;
+  width: fit-content;
+  padding: 0.55rem 0.95rem;
+}
+.recall-panel .recall-primary:not(:disabled):hover {
+  background: #284835;
+}
+.recall-panel fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.recall-panel legend,
+.recall-card label {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 550;
+  margin-bottom: 0.5rem;
+}
+.recall-panel .recall-buttons,
+.recall-correction form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.recall-panel :is(input:not([type="checkbox"]), textarea, select) {
+  background: transparent;
+  color: inherit;
+  border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+  border-radius: 6px;
+  padding: 0.45rem;
+}
+.recall-panel textarea {
+  margin-top: 0.4rem;
+  width: 100%;
+  display: block;
+  resize: vertical;
+}
+.recall-generator,
+.recall-history {
+  padding: 1rem 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+}
+.recall-panel summary {
+  cursor: pointer;
+  font-weight: 530;
+}
+.recall-generator > * + *,
+.recall-feedback > * + *,
+.recall-history > * + *,
+.recall-correction form {
+  margin-top: 0.8rem;
+}
+.recall-panel .recall-buttons label {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+}
+.recall-feedback {
+  border-left: 3px solid #769183;
+  padding-left: 1rem;
+}
+.recall-feedback blockquote {
+  margin: 0.6rem 0;
+  padding: 0.5rem;
+  font-size: 0.9rem;
+}
+.recall-feedback a {
+  color: inherit;
+  text-decoration: underline;
+}
+.recall-panel ul {
+  margin: 0.35rem 0 0;
+}
+.recall-result {
+  justify-content: flex-start;
+  font-size: 0.85rem;
+}
+.recall-panel .recall-error {
+  color: light-dark(#963b24, #f0a08d);
+}
+.recall-concepts ul {
+  padding: 0;
+  list-style: none;
+}
+.recall-concepts li button {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  border: none;
+  border-radius: 0;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  padding: 0.75rem 0;
+}
+.recall-concepts li span:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.recall-concepts strong,
+.recall-concepts small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.recall-concepts small {
+  margin-top: 0.2rem;
+}
+.recall-history summary {
+  font-size: 0.9rem;
+}
+.recall-feedback p,
+.recall-history,
+.recall-card {
+  overflow-wrap: anywhere;
+}
