@@ -1,3 +1,5 @@
+<img src="assets/icon.svg" width="64" height="64" alt="">
+
 # Ordo
 
 Ordo is a personal study workspace for macOS. Import a lecture, generate notes with links to the original page, talk it through with a Direct or Socratic tutor, and review the underlying concepts on an FSRS schedule.
@@ -48,3 +50,5 @@ Scanned documents without a text layer keep their originals and display a no-tex
 - Frontend development: start the backend, then run `npm --prefix frontend run dev`. Vite proxies API calls to the loopback daemon.
 - API contract: the backend exposes OpenAPI at `/openapi.json`. After changing a route, run `PYTHONPATH=backend .venv/bin/python scripts/export_api.py`, followed by `npm --prefix frontend run generate:api`.
 - [Implementation and acceptance checklist](IMPLEMENTATION.md)
+
+Created in [T3 Code](https://t3.codes).
