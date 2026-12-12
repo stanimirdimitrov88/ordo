@@ -179,3 +179,83 @@ test("an open-form review can be corrected and revisited in a later session", as
     corrected_score: 80,
   });
 });
+
+test("the tutor composer auto-expands, caps height, submits on Enter, and resets cleanly", async ({
+  page,
+  request,
+}) => {
+  await request.post("/api/v1/spaces", {
+    data: { title: "Composer check" },
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: /Composer check/ }).click();
+  await page.getByRole("button", { name: "Tutor", exact: true }).click();
+
+  const input = page.getByLabel("Tutor question");
+  await expect(input).toBeVisible();
+  const initialStyle = await input.evaluate((el) => {
+    const cs = getComputedStyle(el);
+    return {
+      resize: cs.resize,
+      overflowY: cs.overflowY,
+      height: el.getBoundingClientRect().height,
+    };
+  });
+  expect(initialStyle.resize).toBe("none");
+  expect(initialStyle.overflowY).toBe("hidden");
+  expect(initialStyle.height).toBeGreaterThanOrEqual(34);
+  expect(initialStyle.height).toBeLessThanOrEqual(48);
+
+  await input.click();
+  await page.keyboard.type("First line");
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.type("Second line");
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.type("Third line");
+  const multiLineHeight = await input.evaluate(
+    (el) => el.getBoundingClientRect().height,
+  );
+  expect(multiLineHeight).toBeGreaterThan(initialStyle.height + 20);
+
+  await input.fill(
+    Array.from({ length: 14 }, (_, i) => `Line ${i + 1} of a long question`).join(
+      "\n",
+    ),
+  );
+  const capped = await input.evaluate((el) => ({
+    height: el.getBoundingClientRect().height,
+    overflowY: getComputedStyle(el).overflowY,
+  }));
+  expect(capped.height).toBeLessThanOrEqual(196);
+  expect(capped.overflowY).toBe("auto");
+
+  await page.getByRole("button", { name: "Socratic", exact: true }).click();
+  await expect(input).toHaveValue("");
+  const resetAfterModeSwitch = await input.evaluate(
+    (el) => el.getBoundingClientRect().height,
+  );
+  expect(resetAfterModeSwitch).toBeLessThanOrEqual(initialStyle.height + 2);
+
+  await input.click();
+  await page.keyboard.type("Explain active recall");
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.type("in two lines");
+  const sendRequest = page.waitForRequest(
+    (r) => r.url().endsWith("/chat/socratic") && r.method() === "POST",
+  );
+  await page.keyboard.press("Enter");
+  expect((await sendRequest).postDataJSON().message).toBe(
+    "Explain active recall\nin two lines",
+  );
+  await expect(input).toHaveValue("");
+  const resetAfterSubmit = await input.evaluate(
+    (el) => el.getBoundingClientRect().height,
+  );
+  expect(resetAfterSubmit).toBeLessThanOrEqual(initialStyle.height + 2);
+  await expect(page.getByText("Socratic tutor", { exact: true })).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+});

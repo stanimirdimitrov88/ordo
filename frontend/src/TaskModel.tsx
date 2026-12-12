@@ -71,7 +71,7 @@ export default function TaskModel({
   return (
     <div className="task-model">
       <label>
-        {labels[task]} model
+        <span className="task-model-label">{labels[task]} model</span>
         <select
           aria-label={labels[task] + " model"}
           disabled={disabled}
