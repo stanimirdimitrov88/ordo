@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { Node, mergeAttributes, type Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
+import { TableKit } from "@tiptap/extension-table";
+import { DiagramCodeBlock, EditorialImage } from "./NoteBlocks";
 import {
   RevisionMarks,
   showRevisionMarks,
@@ -59,22 +61,26 @@ type Props = {
 };
 function selectedOffsets(editor: Editor) {
   const { from, to, empty } = editor.state.selection;
-  if (empty) return null;
+  if (empty || "node" in editor.state.selection) return null;
   const prefix = "ORDOLEFT" + crypto.randomUUID().replaceAll("-", "") + "X";
   const suffix = "ORDORIGHT" + crypto.randomUUID().replaceAll("-", "") + "X";
-  const marked = editor.state.tr
-    .insertText(suffix, to)
-    .insertText(prefix, from).doc;
-  const md = editor.markdown!.serialize(marked.toJSON());
-  const start = md.indexOf(prefix),
-    end = md.indexOf(suffix) - prefix.length;
-  if (
-    start < 0 ||
-    end <= start ||
-    md.replace(prefix, "").replace(suffix, "") !== editor.getMarkdown()
-  )
+  try {
+    const marked = editor.state.tr
+      .insertText(suffix, to)
+      .insertText(prefix, from).doc;
+    const md = editor.markdown!.serialize(marked.toJSON());
+    const start = md.indexOf(prefix),
+      end = md.indexOf(suffix) - prefix.length;
+    if (
+      start < 0 ||
+      end <= start ||
+      md.replace(prefix, "").replace(suffix, "") !== editor.getMarkdown()
+    )
+      return null;
+    return { start, end };
+  } catch {
     return null;
-  return { start, end };
+  }
 }
 export default function Notes({
   note,
@@ -98,7 +104,18 @@ export default function Notes({
   handlers.current = { onDirty, onHighlight, onCitation };
   const editor = useEditor({
     extensions: [
-      StarterKit.configure({ link: { openOnClick: false } }),
+      StarterKit.configure({
+        link: { openOnClick: false },
+        codeBlock: false,
+      }),
+      DiagramCodeBlock,
+      EditorialImage,
+      TableKit.configure({
+        table: {
+          resizable: false,
+          renderWrapper: true,
+        },
+      }),
       Mathematics,
       RecallToggle,
       Markdown,
@@ -131,8 +148,9 @@ export default function Notes({
     },
     onSelectionUpdate: ({ editor: e }) => {
       const { from, to } = e.state.selection;
-      setSelection(from !== to);
-      if (from !== to)
+      const hasTextSelection = from !== to && !("node" in e.state.selection);
+      setSelection(hasTextSelection);
+      if (hasTextSelection)
         handlers.current.onHighlight(e.state.doc.textBetween(from, to, " "));
     },
   });
@@ -279,12 +297,27 @@ export default function Notes({
     const chain = editor.chain().focus();
     if (kind === "heading") chain.toggleHeading({ level: 2 }).run();
     if (kind === "callout") chain.toggleBlockquote().run();
+    if (kind === "table")
+      chain.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
+    if (kind === "diagram")
+      chain
+        .insertContent({
+          type: "codeBlock",
+          attrs: { language: "mermaid" },
+          content: [
+            {
+              type: "text",
+              text: 'flowchart LR\n  A["Input"] --> B["Process"] --> C["Outcome"]',
+            },
+          ],
+        })
+        .run();
     if (kind === "code") chain.toggleCodeBlock().run();
     if (kind === "recall")
       chain
         .insertContent({
           type: "recallToggle",
-          content: [{ type: "text", text: "Write the answer here" }],
+          content: [{ type: "text", text: "Question? — Write the answer here" }],
         })
         .run();
     if (kind === "math") {
@@ -379,7 +412,7 @@ export default function Notes({
       </div>
       {menu && (
         <div className="inline-menu">
-          {["heading", "callout", "recall", "math", "code"].map((k) => (
+          {["heading", "callout", "table", "diagram", "recall", "math", "code"].map((k) => (
             <button
               key={k}
               onMouseDown={(e) => e.preventDefault()}

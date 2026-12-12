@@ -170,3 +170,131 @@ async def test_cancel_during_parse_publishes_nothing(local, monkeypatch):
     with pytest.raises(asyncio.CancelledError):
         await task
     assert sources.list_sources("one") == []
+
+
+def _png_bytes(width: int, height: int, color: tuple[int, int, int]) -> bytes:
+    import io
+    from PIL import Image
+
+    buf = io.BytesIO()
+    img = Image.new("RGB", (width, height), color)
+    img.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def _jpeg_bytes(width: int, height: int, color: tuple[int, int, int]) -> bytes:
+    import io
+    from PIL import Image
+
+    buf = io.BytesIO()
+    img = Image.new("RGB", (width, height), color)
+    img.save(buf, format="JPEG")
+    return buf.getvalue()
+
+
+async def test_pdf_figure_extraction_filters_dedupes_and_serves(local):
+    diagram = _png_bytes(320, 200, (50, 87, 66))
+    tiny_icon = _png_bytes(40, 40, (120, 120, 120))
+    thin_banner = _png_bytes(500, 20, (200, 200, 200))
+
+    with pymupdf.open() as pdf:
+        p1 = pdf.new_page()
+        p1.insert_text((54, 70), "Attention overview\nFigure 1: Scaled dot-product attention")
+        p1.insert_image(pymupdf.Rect(54, 110, 374, 310), stream=diagram)
+        p1.insert_image(pymupdf.Rect(54, 330, 94, 370), stream=tiny_icon)
+        p1.insert_image(pymupdf.Rect(54, 390, 554, 410), stream=thin_banner)
+
+        p2 = pdf.new_page()
+        p2.insert_text((54, 70), "Repeated slide diagram")
+        p2.insert_image(pymupdf.Rect(54, 110, 374, 310), stream=diagram)
+
+        p3 = pdf.new_page()
+        p3.insert_text((54, 70), "Encoder-decoder vector architecture")
+        shape = p3.new_shape()
+        for idx in range(6):
+            y = 110 + idx * 32
+            shape.draw_rect(pymupdf.Rect(60, y, 220, y + 22))
+            shape.draw_line((220, y + 11), (320, y + 11))
+            shape.draw_rect(pymupdf.Rect(320, y, 440, y + 22))
+        shape.finish(color=(0.2, 0.34, 0.26), fill=(0.9, 0.92, 0.87), width=1.5)
+        shape.commit()
+        pdf_bytes = pdf.tobytes()
+
+    src = await ingest(local, "slides.pdf", pdf_bytes)
+    figs = sources.source_figures("one", source_ids=[src["id"]])
+    assert len(figs) == 2
+    assert figs[0]["locator"] == "p. 1"
+    assert figs[0]["width"] == 320 and figs[0]["height"] == 200
+    assert figs[0]["mime_type"] == "image/png"
+    assert figs[0]["caption"] == "Figure 1: Scaled dot-product attention"
+    assert figs[1]["locator"] == "p. 3"
+    assert figs[1]["mime_type"] == "image/png"
+    assert figs[1]["width"] >= 140 and figs[1]["height"] >= 90
+
+    app = FastAPI()
+    app.include_router(sources.router, prefix="/api/v1")
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
+                                 base_url="http://test/api/v1") as client:
+        res = await client.get(f"source-figures/{figs[0]['id']}")
+        assert res.status_code == 200
+        assert res.headers["content-type"].startswith("image/png")
+        assert res.headers["x-content-type-options"] == "nosniff"
+        assert "inline" in res.headers.get("content-disposition", "")
+        import io
+        from PIL import Image
+        with Image.open(io.BytesIO(res.content)) as loaded:
+            assert loaded.size == (320, 200)
+            assert loaded.getpixel((10, 10)) == (50, 87, 66)
+
+        assert (await client.get("source-figures/missing-id")).status_code == 404
+
+        with db() as con:
+            con.execute("UPDATE source_figures SET relative_path='../escape.png' WHERE id=?", (figs[1]["id"],))
+        assert (await client.get(f"source-figures/{figs[1]['id']}")).status_code == 409
+
+
+async def test_pptx_figure_extraction_and_lazy_backfill(local):
+    import io
+
+    chart_png = _png_bytes(300, 180, (40, 90, 60))
+    tiny_png = _png_bytes(32, 32, (10, 10, 10))
+    photo_jpg = _jpeg_bytes(280, 160, (90, 60, 40))
+
+    pptx = Presentation()
+    s1 = pptx.slides.add_slide(pptx.slide_layouts[6])
+    s1.shapes.add_textbox(Inches(0.5), Inches(0.3), Inches(6), Inches(0.8)).text = "Gradient Descent Overview"
+    s1.shapes.add_picture(io.BytesIO(chart_png), Inches(0.5), Inches(1.2), width=Inches(4))
+    s1.shapes.add_picture(io.BytesIO(tiny_png), Inches(5.0), Inches(1.2), width=Inches(0.4))
+
+    s2 = pptx.slides.add_slide(pptx.slide_layouts[6])
+    s2.shapes.add_textbox(Inches(0.5), Inches(0.3), Inches(6), Inches(0.8)).text = "Figure 2: Loss surface contours"
+    s2.shapes.add_picture(io.BytesIO(chart_png), Inches(0.5), Inches(1.2), width=Inches(4))
+    s2.shapes.add_picture(io.BytesIO(photo_jpg), Inches(4.8), Inches(1.2), width=Inches(3.5))
+
+    buf = io.BytesIO()
+    pptx.save(buf)
+    src = await ingest(local, "deck.pptx", buf.getvalue(), module="a")
+
+    figs = sources.source_figures("one", module_id="a")
+    assert len(figs) == 2
+    assert [(f["locator"], f["mime_type"], f["width"], f["height"]) for f in figs] == [
+        ("Slide 1", "image/png", 300, 180),
+        ("Slide 2", "image/jpeg", 280, 160),
+    ]
+    assert figs[1]["caption"] == "Figure 2: Loss surface contours"
+
+    # Simulate a pre-migration-005 source version with figures_extracted=0 and no figure rows.
+    with db() as con:
+        for row in con.execute("SELECT relative_path FROM source_figures WHERE version_id=?", (src["version_id"],)):
+            (local / row["relative_path"]).unlink(missing_ok=True)
+        con.execute("DELETE FROM source_figures WHERE version_id=?", (src["version_id"],))
+        con.execute("UPDATE source_versions SET figures_extracted=0 WHERE id=?", (src["version_id"],))
+
+    backfilled = sources.source_figures("one", source_ids=[src["id"]])
+    assert len(backfilled) == 2
+    assert [f["locator"] for f in backfilled] == ["Slide 1", "Slide 2"]
+    with db() as con:
+        assert con.execute("SELECT figures_extracted FROM source_versions WHERE id=?",
+                           (src["version_id"],)).fetchone()[0] == 1
+    # Calling again reuses the persisted rows without re-extracting.
+    assert [f["id"] for f in sources.source_figures("one", source_ids=[src["id"]])] == [f["id"] for f in backfilled]
