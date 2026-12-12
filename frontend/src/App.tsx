@@ -806,6 +806,7 @@ function Workspace({
             spaceId={space.id}
             sourceIds={selected}
             moduleId={moduleId || undefined}
+            moduleName={modules.find((m) => m.id === moduleId)?.title}
           />
         )}
         {view === "dates" && (
