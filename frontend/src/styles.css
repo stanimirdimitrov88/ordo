@@ -519,13 +519,81 @@ main {
   font-size: 0.68rem;
   color: var(--muted);
 }
+.note-list {
+  display: grid;
+  gap: 0.65rem;
+}
 .note-item {
   width: 100%;
-  border-bottom: 1px solid var(--line);
+  min-height: 70px;
+  padding: 0.9rem 1.05rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
   justify-content: flex-start;
+  align-items: center;
+  gap: 0.9rem;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    transform 0.12s ease;
 }
-.note-item svg:last-child {
-  margin-left: auto;
+.note-item:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--soft) 55%, var(--paper));
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
+}
+.note-item-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: var(--soft);
+  color: var(--accent);
+}
+.note-item-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  flex: 1;
+  min-width: 0;
+}
+.note-item-body strong {
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.note-item-excerpt {
+  font-size: 0.82rem;
+  font-weight: 400;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.note-item-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.note-item-meta small {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.7rem;
+}
+.note-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14rem 0.5rem;
+  border-radius: 999px;
+  background: var(--soft);
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  color: var(--accent);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.68rem;
+  font-weight: 550;
+  letter-spacing: 0.02em;
 }
 .empty-panel {
   padding: 3rem 1rem;
@@ -592,81 +660,699 @@ main {
   color: var(--muted);
   line-height: 1.55;
 }
-.back {
-  margin: 0 0 1rem;
+.screen-note {
+  padding-top: clamp(1.1rem, 2.5vw, 2rem);
+  padding-bottom: clamp(3rem, 6vw, 5.5rem);
 }
-.paper {
+.note-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+.note-layout.with-outline {
+  grid-template-columns: minmax(0, 1fr) 225px;
+}
+.note-studio {
   background: var(--paper);
-  border: 1px solid var(--line);
-  padding: clamp(15px, 3vw, 40px);
-  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+  border-radius: 12px;
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--ink) 4%, transparent);
+  min-width: 0;
+  overflow: visible;
 }
-.paper .note-title {
-  border: 0;
+.note-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.7rem clamp(1rem, 2.5vw, 1.5rem);
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+}
+.note-topbar-left,
+.note-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.note-back {
+  padding-left: 0.25rem;
+  color: var(--ink);
+}
+.note-stats {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.71rem;
+  color: var(--muted);
+  padding-left: 0.2rem;
+}
+.note-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--accent);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+.note-topbar .active-toggle {
+  background: var(--soft);
+  color: var(--accent);
+}
+.note-saved {
+  color: var(--muted);
+}
+.note-delete {
+  color: var(--muted);
+}
+.note-delete:hover:not(:disabled) {
+  color: var(--error);
+  background: color-mix(in srgb, var(--error) 10%, transparent);
+}
+.note-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  padding: 0.45rem clamp(1rem, 2.5vw, 1.5rem);
+  background: color-mix(in srgb, var(--paper) 94%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+}
+.note-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-wrap: wrap;
+}
+.tb-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--line);
+  margin: 0 0.25rem;
+}
+.tb-btn {
   background: transparent;
-  font-size: clamp(1.8rem, 3vw, 3rem);
-  padding: 0.75rem 0;
-  margin: 0.3rem 0;
+  border: 1px solid transparent;
+  color: var(--muted);
+  padding: 0.34rem 0.42rem;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 550;
+  gap: 0.3rem;
 }
-.editorbar {
-  border-block: 1px solid var(--line);
-  padding: 0.22rem 0;
+.tb-btn:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--soft);
 }
-.inline-menu {
-  padding: 0.6rem 0;
+.tb-btn.active {
+  color: var(--accent);
+  background: var(--soft);
+  border-color: color-mix(in srgb, var(--accent) 28%, transparent);
 }
-.inline-menu button {
-  text-transform: capitalize;
+.tb-btn-labeled {
+  padding: 0.32rem 0.55rem;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--soft) 50%, transparent);
+  border-color: color-mix(in srgb, var(--line) 70%, transparent);
+}
+.tb-btn-labeled:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  color: var(--accent);
+}
+.note-toolbar-model {
+  margin-left: auto;
+  min-width: 0;
+}
+.note-toolbar-model .task-model label {
+  gap: 0.35rem;
+  font-size: 0.73rem;
+}
+.note-toolbar-model .task-model select {
+  font-size: 0.75rem;
+  padding: 0.22rem 0.42rem;
+  border-radius: 6px;
+  background: var(--bg);
+}
+.note-canvas {
+  max-width: 780px;
+  margin: 0 auto;
+  padding: clamp(1.5rem, 3.5vw, 2.75rem) clamp(1.2rem, 3.5vw, 2.6rem) 2.2rem;
+}
+.note-studio .note-title {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  resize: none;
+  overflow: hidden;
+  font-size: clamp(1.85rem, 3.1vw, 2.7rem);
+  line-height: 1.15;
+  padding: 0 0 0.65rem;
+  margin: 0 0 0.6rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+  color: var(--ink);
+}
+.note-studio .note-title:focus {
+  outline: none;
+  border-bottom-color: var(--accent);
+}
+.note-studio .stream-preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 0.85rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
+  border-radius: 8px;
+  font-size: 0.84rem;
+  color: var(--accent);
+}
+.note-studio .stream-preview span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 550;
+}
+.note-foot-hint {
+  margin-top: 2rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid color-mix(in srgb, var(--line) 50%, transparent);
+  font-size: 0.75rem;
+  color: var(--muted);
+  opacity: 0.82;
+}
+.note-foot-hint kbd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.7rem;
+  padding: 0.08rem 0.36rem;
+  border-radius: 4px;
+  background: var(--side);
+  border: 1px solid var(--line);
+  color: var(--ink);
 }
 .tiptap {
-  padding: 1.2rem 0;
-  min-height: 240px;
-  line-height: 1.75;
+  padding: 0.85rem 0 1.4rem;
+  min-height: 300px;
+  font-size: 0.99rem;
+  line-height: 1.78;
   overflow-wrap: anywhere;
   outline: none;
 }
-.tiptap p,
-.tiptap h2,
-.tiptap h3,
+.tiptap p {
+  margin: 0.7rem 0;
+}
 .tiptap ul,
 .tiptap ol {
-  margin: 0.55rem 0;
+  margin: 0.7rem 0;
+}
+.tiptap li {
+  margin: 0.28rem 0;
 }
 .tiptap h1,
 .tiptap h2,
 .tiptap h3 {
   line-height: 1.25;
+  color: var(--ink);
 }
 .tiptap h1 {
-  font-size: 2rem;
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 400;
+  font-size: 1.85rem;
+  margin: 2rem 0 0.75rem;
 }
 .tiptap h2 {
-  font-size: 1.5rem;
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 400;
+  letter-spacing: -0.025em;
+  font-size: 1.48rem;
+  margin: 2rem 0 0.65rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
 }
 .tiptap h3 {
-  font-size: 1.2rem;
+  font-size: 1.08rem;
+  font-weight: 630;
+  letter-spacing: -0.015em;
+  margin: 1.45rem 0 0.45rem;
 }
-.tiptap a,
-.citation {
+.tiptap hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 1.75rem 0;
+}
+.tiptap :not(pre) > code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.84em;
+  padding: 0.12rem 0.38rem;
+  border-radius: 5px;
+  background: var(--side);
+  border: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+}
+.tiptap a {
   text-decoration: underline;
+  text-underline-offset: 3px;
   color: var(--accent);
   cursor: pointer;
 }
+.tiptap a[href^="/api/v1/citations/"] {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: baseline;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.71rem;
+  font-weight: 500;
+  line-height: 1.35;
+  text-decoration: none;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--soft) 80%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line));
+  border-radius: 999px;
+  padding: 0.08rem 0.5rem;
+  margin: 0.08rem 0.18rem 0.08rem 0.1rem;
+  max-width: 100%;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+.tiptap a[href^="/api/v1/citations/"]:hover {
+  background: color-mix(in srgb, var(--accent) 18%, var(--soft));
+  border-color: var(--accent);
+  text-decoration: none;
+}
 .tiptap ul {
   list-style: disc;
-  padding-left: 1.4rem;
+  padding-left: 1.45rem;
 }
 .tiptap ol {
   list-style: decimal;
-  padding-left: 1.4rem;
+  padding-left: 1.45rem;
 }
 .tiptap blockquote,
 .excerpt {
   border-left: 3px solid var(--accent);
+  background: color-mix(in srgb, var(--soft) 72%, transparent);
+  padding: 0.8rem 1.05rem;
+  border-radius: 0 8px 8px 0;
+  margin: 1.1rem 0;
+}
+.tiptap blockquote p:first-child {
+  margin-top: 0;
+}
+.tiptap blockquote p:last-child {
+  margin-bottom: 0;
+}
+/* Interactive editable LaTeX formulas (inline + block) */
+.tiptap .tiptap-mathematics-render {
+  color: var(--ink);
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.tiptap .tiptap-mathematics-render--editable {
+  cursor: pointer;
+}
+.tiptap span.tiptap-mathematics-render[data-type="inline-math"] {
+  display: inline-block;
+  padding: 0.04rem 0.28rem;
+  margin: 0 0.04rem;
+  border-radius: 5px;
+  border: 1px solid transparent;
+}
+.tiptap span.tiptap-mathematics-render--editable[data-type="inline-math"]:hover {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 34%, transparent);
+}
+.tiptap div.tiptap-mathematics-render[data-type="block-math"] {
+  position: relative;
+  display: block;
+  margin: 1.2rem 0;
+  padding: 1.05rem 1.35rem;
+  background: color-mix(in srgb, var(--side) 75%, var(--paper));
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  border-radius: 10px;
+  overflow-x: auto;
+  text-align: center;
+}
+.tiptap div.tiptap-mathematics-render[data-type="block-math"] .block-math-inner {
+  display: inline-block;
+  min-width: min-content;
+}
+.tiptap div.tiptap-mathematics-render[data-type="block-math"] .katex-display {
+  margin: 0;
+}
+.tiptap div.tiptap-mathematics-render--editable[data-type="block-math"]::after {
+  content: "Edit LaTeX";
+  position: absolute;
+  top: 0.45rem;
+  right: 0.6rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.64rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 0.14rem 0.44rem;
+  border-radius: 999px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+.tiptap div.tiptap-mathematics-render--editable[data-type="block-math"]:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  background: color-mix(in srgb, var(--soft) 50%, var(--paper));
+}
+.tiptap div.tiptap-mathematics-render--editable[data-type="block-math"]:hover::after {
+  opacity: 1;
+}
+.tiptap .tiptap-mathematics-render.ProseMirror-selectednode {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  background: color-mix(in srgb, var(--accent) 16%, var(--paper));
+  color: var(--ink);
+}
+.tiptap .tiptap-mathematics-render .katex,
+.tiptap .tiptap-mathematics-render .katex * {
+  color: inherit;
+}
+.tiptap .tiptap-mathematics-render::selection,
+.tiptap .tiptap-mathematics-render *::selection {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  color: var(--ink);
+}
+/* Floating Formula Editor Popover */
+.math-popover {
+  position: fixed;
+  z-index: 30;
+  width: min(460px, calc(100vw - 24px));
+  background: var(--paper);
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--line));
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+.math-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.math-mode-toggle {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  background: var(--side);
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  border-radius: 8px;
+}
+.math-mode-toggle button {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  padding: 0.25rem 0.6rem;
+  font-size: 0.76rem;
+  border-radius: 6px;
+  gap: 0.35rem;
+}
+.math-mode-toggle button.active {
+  background: var(--paper);
+  color: var(--ink);
+  border-color: color-mix(in srgb, var(--line) 85%, transparent);
+}
+.math-token {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.7rem;
+  color: var(--accent);
+}
+.math-preview {
+  min-height: 54px;
+  max-height: 150px;
+  overflow: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.75rem 0.9rem;
+  border-radius: 8px;
+  background: var(--side);
+  border: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  color: var(--ink);
+}
+.math-preview .katex-display {
+  margin: 0;
+}
+.math-preview-placeholder {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.math-syntax-hint {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--error);
+  background: color-mix(in srgb, var(--error) 8%, var(--paper));
+  border: 1px solid color-mix(in srgb, var(--error) 28%, transparent);
+  border-radius: 6px;
+  padding: 0.38rem 0.55rem;
+}
+.math-snippets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.28rem;
+}
+.math-chip {
+  padding: 0.18rem 0.46rem;
+  font-size: 0.74rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 500;
+  border-radius: 6px;
+  background: var(--bg);
+  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+  color: var(--ink);
+}
+.math-chip:hover:not(:disabled) {
   background: var(--soft);
-  padding: 0.7rem 0.95rem;
-  border-radius: 0 6px 6px 0;
-  margin: 0.95rem 0;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.math-input {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace !important;
+  font-size: 0.85rem !important;
+  line-height: 1.5;
+  resize: none;
+  background: var(--bg) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 8px !important;
+  padding: 0.55rem 0.7rem !important;
+}
+.math-input:focus {
+  outline: none;
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.math-popover-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.math-shortcut {
+  font-size: 0.71rem;
+  color: var(--muted);
+}
+.math-popover-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.math-delete {
+  color: var(--muted);
+  padding: 0.32rem 0.42rem;
+}
+.math-delete:hover:not(:disabled) {
+  color: var(--error);
+  background: color-mix(in srgb, var(--error) 10%, transparent);
+}
+/* Floating Selection Bubble (Quick Format + Select & Simplify) */
+.selection-bubble {
+  position: fixed;
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px;
+  border-radius: 10px;
+  background: var(--paper);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+  box-shadow: var(--shadow);
+  max-width: calc(100vw - 20px);
+}
+.bubble-btn {
+  padding: 0.3rem 0.4rem;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 6px;
+}
+.bubble-btn:hover:not(:disabled),
+.bubble-btn.active {
+  color: var(--accent);
+  background: var(--soft);
+}
+.bubble-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--line);
+  margin: 0 4px;
+}
+.simplify-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 6px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--soft) 70%, transparent);
+  font-size: 0.8rem;
+  font-weight: 550;
+}
+.simplify-select select {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 550;
+  cursor: pointer;
+  padding-right: 0.2rem;
+}
+.simplify-select select:focus {
+  outline: none;
+}
+/* Floating Slash Command Palette */
+.slash-menu {
+  position: fixed;
+  z-index: 25;
+  width: min(275px, calc(100vw - 24px));
+  max-height: 310px;
+  overflow-y: auto;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  padding: 0.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.slash-menu-head {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 0.3rem 0.55rem 0.25rem;
+}
+.slash-item {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  border-radius: 7px;
+  padding: 0.45rem 0.55rem;
+  gap: 0.6rem;
+}
+.slash-item.active,
+.slash-item:hover:not(:disabled) {
+  background: var(--soft);
+}
+.slash-item-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: var(--side);
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  color: var(--accent);
+}
+.slash-item-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.slash-item-copy strong {
+  font-size: 0.84rem;
+  font-weight: 580;
+  color: var(--ink);
+  line-height: 1.25;
+}
+.slash-item-copy small {
+  font-size: 0.72rem;
+  font-weight: 400;
+  color: var(--muted);
+  line-height: 1.3;
+}
+/* Document Outline Side Panel */
+.note-outline {
+  position: sticky;
+  top: 1rem;
+  background: var(--paper);
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  border-radius: 10px;
+  padding: 0.8rem 0.75rem;
+  max-height: calc(100dvh - 120px);
+  overflow-y: auto;
+}
+.note-outline-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0.35rem 0.45rem;
+  margin-bottom: 0.35rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+}
+.note-outline nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.outline-link {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  border-radius: 6px;
+  padding: 0.35rem 0.45rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--muted);
+  line-height: 1.35;
+}
+.outline-link:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--soft);
+}
+.outline-link.level-3 {
+  padding-left: 1.05rem;
+  font-size: 0.76rem;
+  font-weight: 450;
 }
 .tiptap pre,
 .tiptap .note-code {
@@ -858,11 +1544,38 @@ main {
 }
 .revisions {
   border-top: 1px solid var(--line);
-  padding-top: 0.7rem;
+  padding: 1.15rem clamp(1.2rem, 3.5vw, 2.6rem) 1.4rem;
+  background: color-mix(in srgb, var(--side) 55%, var(--paper));
+  border-radius: 0 0 12px 12px;
 }
-.revisions p {
+.revisions-head {
+  margin-bottom: 0.85rem;
+  align-items: flex-start;
+}
+.revisions-head span.muted {
+  display: block;
+  font-size: 0.8rem;
+  margin-top: 0.15rem;
+}
+.revision-card {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.65rem 0.85rem;
+  margin-bottom: 0.65rem;
+}
+.revision-card summary {
+  cursor: pointer;
+  font-size: 0.84rem;
+  font-weight: 550;
+  color: var(--accent);
+}
+.revision-original {
   white-space: pre-wrap;
-  padding: 0.6rem 0;
+  padding: 0.65rem 0;
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: var(--ink);
 }
 .tutor {
   border-left: 1px solid var(--line);
@@ -1262,6 +1975,13 @@ dialog::backdrop {
   .with-tutor {
     grid-template-columns: minmax(0, 1fr);
   }
+  .note-layout.with-outline {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .note-outline {
+    position: static;
+    max-height: 240px;
+  }
   .tutor {
     position: fixed;
     z-index: 5;
@@ -1313,8 +2033,24 @@ dialog::backdrop {
   .page-title h1 {
     font-size: 2.6rem;
   }
-  .paper {
-    padding: 14px;
+  .note-canvas {
+    padding: 1.1rem 0.95rem 1.5rem;
+  }
+  .note-topbar {
+    padding: 0.6rem 0.85rem;
+  }
+  .note-toolbar {
+    padding: 0.4rem 0.75rem;
+  }
+  .note-toolbar-model {
+    margin-left: 0;
+    width: 100%;
+  }
+  .note-stats {
+    display: none;
+  }
+  .note-item {
+    padding: 0.75rem 0.85rem;
   }
   .choice-row {
     flex-wrap: wrap;
@@ -1325,9 +2061,6 @@ dialog::backdrop {
   }
   .side-footer {
     padding-bottom: 1rem;
-  }
-  .paper-tools {
-    flex-wrap: wrap;
   }
   .tutor {
     width: min(365px, 100vw);

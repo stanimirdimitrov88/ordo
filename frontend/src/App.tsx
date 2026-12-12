@@ -337,6 +337,26 @@ export default function App() {
   );
 }
 
+function notePreview(markdown: string): string {
+  return markdown
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+    .replace(/\[([^\]]+)\]\(\/api\/v1\/citations\/[^)]+\)/g, "")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/:::recall[\s\S]*?:::/g, " ")
+    .replace(/\$\$[\s\S]*?\$\$/g, " ")
+    .replace(/[#>*_`~|]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 140);
+}
+
+function noteDate(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
 function Workspace({
   space,
   view,
@@ -468,7 +488,7 @@ function Workspace({
   }
   return (
     <div className={"work-area " + (tutor ? "with-tutor" : "")}>
-      <section className="screen">
+      <section className={view === "notes" && note ? "screen screen-note" : "screen"}>
         <div className="ruled">
           <span className="eyebrow">
             {space.kind === "course" ? "Course" : "Self-learning"} workspace
@@ -481,36 +501,39 @@ function Workspace({
             Tutor
           </button>
         </div>
-        <div className="page-title">
-          <h1>{navigation.find((x) => x.id === view)?.name}</h1>
-          {view === "library" && (
-            <button
-              className="primary"
-              disabled={!!busy}
-              onClick={() => input.current?.click()}
-            >
-              <Upload size={15} />
-              Import files
-            </button>
-          )}
-          {view === "notes" && (
-            <button
-              onClick={() => {
-                if (!dirty || window.confirm("Discard unsaved edits?"))
-                  openDialog("note");
-              }}
-            >
-              <Plus size={15} />
-              New note
-            </button>
-          )}
-          {view === "dates" && (
-            <button onClick={() => openDialog("date")}>
-              <Plus size={15} />
-              Add deadline
-            </button>
-          )}
-        </div>
+        {!(view === "notes" && note) && (
+          <div className="page-title">
+            <h1>{navigation.find((x) => x.id === view)?.name}</h1>
+            {view === "library" && (
+              <button
+                className="primary"
+                disabled={!!busy}
+                onClick={() => input.current?.click()}
+              >
+                <Upload size={15} />
+                Import files
+              </button>
+            )}
+            {view === "notes" && (
+              <button
+                className="primary"
+                onClick={() => {
+                  if (!dirty || window.confirm("Discard unsaved edits?"))
+                    openDialog("note");
+                }}
+              >
+                <Plus size={15} />
+                New note
+              </button>
+            )}
+            {view === "dates" && (
+              <button onClick={() => openDialog("date")}>
+                <Plus size={15} />
+                Add deadline
+              </button>
+            )}
+          </div>
+        )}
         <input
           type="file"
           ref={input}
@@ -752,44 +775,64 @@ function Workspace({
         )}
         {view === "notes" &&
           (note ? (
-            <>
-              <button
-                className="quiet back"
-                onClick={() => {
-                  if (!dirty || window.confirm("Discard unsaved changes?"))
-                    setNote(null);
-                }}
-              >
-                <ChevronLeft size={14} />
-                All notes
-              </button>
-              <Notes
-                key={note.id}
-                note={note}
-                onNote={accept}
-                onDirty={setDirty}
-                onHighlight={setHighlight}
-                onCitation={openCitation}
-              />
-            </>
+            <Notes
+              key={note.id}
+              note={note}
+              moduleName={
+                note.module_id
+                  ? modules.find((m) => m.id === note.module_id)?.title
+                  : undefined
+              }
+              onNote={accept}
+              onBack={() => {
+                if (!dirty || window.confirm("Discard unsaved changes?"))
+                  setNote(null);
+              }}
+              onDelete={(id) =>
+                act("Deleting note", async () => {
+                  await api("/notes/" + id, { method: "DELETE" });
+                  setDirty(false);
+                  setNote(null);
+                  await refresh();
+                })
+              }
+              onDirty={setDirty}
+              onHighlight={setHighlight}
+              onCitation={openCitation}
+            />
           ) : (
             <div className="note-list">
               {notes.length ? (
-                notes.map((n) => (
-                  <button
-                    className="note-item"
-                    key={n.id}
-                    onClick={() =>
-                      act("Opening note", async () =>
-                        visitNote(await api<Note>("/notes/" + n.id)),
-                      )
-                    }
-                  >
-                    <FileText size={19} />
-                    <strong>{n.title}</strong>
-                    <ChevronRight size={16} />
-                  </button>
-                ))
+                notes.map((n) => {
+                  const preview = notePreview(n.markdown);
+                  const mod = n.module_id
+                    ? modules.find((m) => m.id === n.module_id)?.title
+                    : null;
+                  return (
+                    <button
+                      className="note-item"
+                      key={n.id}
+                      onClick={() =>
+                        act("Opening note", async () =>
+                          visitNote(await api<Note>("/notes/" + n.id)),
+                        )
+                      }
+                    >
+                      <span className="note-item-icon">
+                        <FileText size={18} />
+                      </span>
+                      <span className="note-item-body">
+                        <strong>{n.title}</strong>
+                        {preview && <span className="note-item-excerpt">{preview}</span>}
+                      </span>
+                      <span className="note-item-meta">
+                        {mod && <span className="note-meta-pill">{mod}</span>}
+                        <small>{noteDate(n.updated_at)}</small>
+                        <ChevronRight size={16} />
+                      </span>
+                    </button>
+                  );
+                })
               ) : (
                 <div className="empty-panel">
                   <NotebookPen size={28} />
