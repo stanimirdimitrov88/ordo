@@ -150,3 +150,78 @@ def test_task_model_controls_generation_cache_and_repair(local, monkeypatch):
 
     asyncio.run(Repair(["{}", '{"count": 1}']).structured(Counter, "Count", {}, model="fixture-alt"))
     assert models[-2:] == ["fixture-alt", "fixture-alt"]
+
+
+def test_summary_figures_grounding_prompt_and_v2_cache(local, monkeypatch):
+    import io
+    import pymupdf
+    from PIL import Image
+    from ordo.provider import FixtureProvider
+    from ordo.study import SUMMARY_CACHE_VERSION
+
+    assert SUMMARY_CACHE_VERSION == "summary-v2"
+
+    img_buf = io.BytesIO()
+    Image.new("RGB", (320, 200), (50, 87, 66)).save(img_buf, format="PNG")
+    fig_bytes = img_buf.getvalue()
+
+    with pymupdf.open() as pdf:
+        page = pdf.new_page()
+        page.insert_text((54, 70), "Retrieval practice strengthens long-term memory.\nFigure 1: Memory retention curve")
+        page.insert_image(pymupdf.Rect(54, 120, 374, 320), stream=fig_bytes)
+        pdf_bytes = pdf.tobytes()
+
+    space_id = local.post("/api/v1/spaces", json={"title": "Visual Study"}).json()["id"]
+    root = f"/api/v1/spaces/{space_id}"
+    src = finish(local, local.post(root + "/sources", files={"file": ("memory.pdf", pdf_bytes)}))
+
+    # 1. Fixture mode embeds the extracted figure and serves it via /api/v1/source-figures/{id}.
+    fixture_summary = finish(local, local.post(root + "/summaries", json={"source_ids": [src["id"]]}))
+    note_md = fixture_summary["note"]["markdown"]
+    assert "/api/v1/source-figures/" in note_md
+    assert "/api/v1/citations/" in note_md
+    fig_url = note_md.split("(/api/v1/source-figures/")[1].split(")")[0]
+    fig_res = local.get(f"/api/v1/source-figures/{fig_url}")
+    assert fig_res.status_code == 200
+    assert fig_res.headers["content-type"].startswith("image/png")
+    with Image.open(io.BytesIO(fig_res.content)) as loaded:
+        assert loaded.size == (320, 200)
+
+    # 2. Custom provider response verifies upgraded prompt, payload figures, and figure/citation grounding.
+    captured = {}
+
+    async def rich_summary(self, instruction, payload, **kwargs):
+        captured["instruction"] = instruction
+        captured["payload"] = payload
+        citation = payload["sources"][0]["citation"]
+        valid_fig = payload["figures"][0]["id"]
+        return (
+            f"> **TL;DR**: Retrieval strengthens recall {citation}.\n\n"
+            f"## Core Mechanism\n\n"
+            f"![Retention curve](/api/v1/source-figures/{valid_fig})\n\n"
+            "![Hallucinated chart](/api/v1/source-figures/fake-figure-id)\n\n"
+            "Bogus claim [fake](/api/v1/citations/fake-chunk-id)\n\n"
+            "| Method | Effect |\n| --- | --- |\n| Retrieval | Stronger recall |\n\n"
+            "```mermaid\nflowchart LR\n  A[\"Practice\"] --> B[\"Retention\"]\n```\n\n"
+            ":::recall\nWhy practice retrieval? — It strengthens long-term memory.\n:::"
+        )
+
+    monkeypatch.setattr(FixtureProvider, "text", rich_summary)
+    rich = finish(local, local.post(root + "/summaries", json={"source_ids": [src["id"]], "model": "fixture-alt"}))
+    assert "TL;DR" in captured["instruction"]
+    assert "mermaid" in captured["instruction"].lower()
+    assert ":::recall" in captured["instruction"]
+    assert len(captured["payload"]["figures"]) == 1
+    assert captured["payload"]["figures"][0]["locator"] == "p. 1"
+
+    saved_md = rich["note"]["markdown"]
+    assert f"![Retention curve](/api/v1/source-figures/{fig_url})" in saved_md
+    assert "fake-figure-id" not in saved_md
+    assert "fake-chunk-id" not in saved_md
+    assert "```mermaid" in saved_md
+    assert "| Method | Effect |" in saved_md
+    assert ":::recall" in saved_md
+
+    # Repeat call hits summary-v2 cache without re-invoking provider.
+    second = finish(local, local.post(root + "/summaries", json={"source_ids": [src["id"]], "model": "fixture-alt"}))
+    assert second["cached"] is True and second["note"]["id"] == rich["note"]["id"]

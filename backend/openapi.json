@@ -647,6 +647,41 @@
         }
       }
     },
+    "/api/v1/source-figures/{figure_id}": {
+      "get": {
+        "tags": [
+          "Sources"
+        ],
+        "summary": "Source Figure",
+        "operationId": "source_figure_api_v1_source_figures__figure_id__get",
+        "parameters": [
+          {
+            "name": "figure_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Figure Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/source-versions/{version_id}/file": {
       "get": {
         "tags": [

@@ -664,16 +664,192 @@ main {
 .excerpt {
   border-left: 3px solid var(--accent);
   background: var(--soft);
-  padding: 0.65rem 0.85rem;
+  padding: 0.7rem 0.95rem;
+  border-radius: 0 6px 6px 0;
+  margin: 0.95rem 0;
 }
-.tiptap pre {
+.tiptap pre,
+.tiptap .note-code {
   overflow: auto;
   background: var(--side);
-  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.85rem 1rem;
+  margin: 0.95rem 0;
+  font-size: 0.88rem;
+  line-height: 1.55;
 }
 .tiptap details,
 .revisions details {
   padding: 0.5rem 0;
+}
+.tiptap details[data-recall] {
+  margin: 0.85rem 0;
+  padding: 0.65rem 0.9rem;
+  background: var(--side);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.tiptap details[data-recall] > summary {
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--accent);
+  user-select: none;
+}
+.tiptap details[data-recall] > div {
+  margin-top: 0.45rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--line);
+}
+.tiptap .note-figure {
+  margin: 1.25rem 0;
+  padding: 0.75rem;
+  background: var(--side);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.tiptap .note-figure.selected {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.tiptap .note-figure-frame {
+  display: flex;
+  justify-content: center;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 0.5rem;
+  overflow: hidden;
+}
+.tiptap .note-figure img {
+  display: block;
+  max-width: 100%;
+  max-height: 520px;
+  width: auto;
+  height: auto;
+  border-radius: 3px;
+  object-fit: contain;
+}
+.tiptap .note-figure figcaption {
+  margin-top: 0.55rem;
+  font-size: 0.83rem;
+  line-height: 1.45;
+  color: var(--muted);
+  text-align: center;
+}
+.tiptap .note-figure-missing {
+  padding: 1.4rem 1rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-align: center;
+}
+.tiptap .note-mermaid {
+  position: relative;
+  margin: 1.25rem 0;
+  background: var(--side);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.tiptap .mermaid-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.45rem 0.85rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--side);
+}
+.tiptap .mermaid-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.tiptap .mermaid-note {
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+.tiptap .mermaid-stage {
+  background: var(--paper);
+  padding: 1rem 0.85rem;
+  overflow-x: auto;
+}
+.tiptap .mermaid-canvas {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+.tiptap .mermaid-canvas svg {
+  max-width: 100%;
+  height: auto;
+}
+.tiptap .mermaid-loading {
+  font-size: 0.84rem;
+  color: var(--muted);
+  text-align: center;
+  padding: 1.25rem 0.5rem;
+}
+.tiptap .mermaid-source {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--side);
+  padding: 0.85rem 1rem;
+}
+.tiptap .mermaid-source-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  opacity: 0;
+  pointer-events: none;
+}
+.tiptap .tableWrapper {
+  margin: 1.15rem 0;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--paper);
+}
+.tiptap table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0;
+  font-size: 0.91rem;
+  line-height: 1.5;
+}
+.tiptap th,
+.tiptap td {
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  padding: 0.55rem 0.78rem;
+  text-align: left;
+  vertical-align: top;
+}
+.tiptap th:last-child,
+.tiptap td:last-child {
+  border-right: 0;
+}
+.tiptap tr:last-child td {
+  border-bottom: 0;
+}
+.tiptap th {
+  background: var(--side);
+  font-weight: 620;
+  color: var(--ink);
+}
+.tiptap tbody tr:nth-child(even) td {
+  background: color-mix(in srgb, var(--soft) 35%, transparent);
+}
+.tiptap td > p,
+.tiptap th > p {
+  margin: 0;
 }
 .tiptap::selection,
 .tiptap *::selection {

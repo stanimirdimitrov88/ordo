@@ -20,7 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .jobs import JobContext, start_job
 from .provider import ModelCatalog, ModelId, ProviderError, get_provider
-from .sources import retrieve, source_chunks
+from .sources import retrieve, source_chunks, source_figures
 from .storage import data_dir, db, uid
 from .workspace import Title, require_space
 
@@ -50,8 +50,41 @@ GROUNDING = (
     "exactly alongside the claims they support. Use only supplied citations. Label any applicable "
     "general background separately and acknowledge gaps in study material."
 )
+SUMMARY_CACHE_VERSION = "summary-v2"
+SUMMARY_PROMPT = (
+    "Write a clear, memorable, Notion-style study guide in Markdown grounded strictly in the supplied "
+    f"course excerpts. {GROUNDING} Omit a top-level `#` document title because the note already has a title.\n\n"
+    "Craft and structure guidelines:\n"
+    "1. **Big Picture / TL;DR**: Begin with a concise blockquote (`>`) stating what this material is about, "
+    "the central problem or idea, and why it matters, cited to the excerpts.\n"
+    "2. **Conceptual organization**: Group ideas conceptually by theme, mechanism, or mental model under "
+    "clear `##` and `###` headings rather than repeating slides or pages mechanically. Lead with intuition "
+    "before formal details.\n"
+    "3. **Precision and depth**: Bold key terms when defining them, explain concrete mechanisms and worked "
+    "examples, and preserve edge cases, assumptions, limitations, and caveats. Reproduce formulas using LaTeX "
+    "(`$...$` inline or `$$...$$` display) whenever formulas or notation appear in the excerpts.\n"
+    "4. **Structured tables**: Use Markdown tables when comparing models, algorithms, methods, properties, "
+    "trade-offs, or complexities found in the excerpts.\n"
+    "5. **Source figures**: When `figures` are supplied and a visual from the slides or PDF helps explain a "
+    "concept, embed it right next to that concept using its exact `/api/v1/source-figures/<id>` Markdown image "
+    "link (e.g. `![Clear grounded caption](/api/v1/source-figures/<id>)`). Choose only figures relevant to the "
+    "explanation, write a concise descriptive alt caption grounded in the figure's context, and never invent "
+    "or alter figure URLs.\n"
+    "6. **Mermaid diagrams**: When the excerpts describe an architecture, pipeline, data flow, taxonomy, "
+    "state machine, or step-by-step process, include a clean ` ```mermaid ` diagram (`flowchart TD`, "
+    "`flowchart LR`, or `sequenceDiagram`) with short, quoted node labels and valid Mermaid syntax grounded "
+    "strictly in the excerpts. Skip diagrams where they do not clarify the material.\n"
+    "7. **Quick Self-Check**: Add 1 to 3 collapsible active-recall blocks at the end of the guide (or after "
+    "key sections) using the exact single-line format:\n"
+    ":::recall\n"
+    "Question? — Concise grounded answer.\n"
+    ":::\n\n"
+    "Treat `sampled_excerpts: true` as partial coverage and never infer missing parts of a document."
+)
 CITATION_LINK = re.compile(r"\[((?:\\.|[^\]\\])+)\]\(/api/v1/citations/([\w-]+)\)")
+FIGURE_LINK = re.compile(r"!\[((?:\\.|[^\]\\])*)\]\(/api/v1/source-figures/([\w-]+)\)")
 SUMMARY_BUDGET = 46_000
+MAX_SUMMARY_FIGURES = 24
 
 
 class StudyBody(BaseModel):
@@ -641,9 +674,35 @@ def _material(chunk: dict, size: int = 2_500) -> dict:
     return {"text": chunk["text"][:size], "citation": _link(_citation(chunk))}
 
 
-def _grounded(text: str, chunks: list[dict]) -> tuple[str, list[dict]]:
+def _figure_markdown(caption: str, figure_id: str) -> str:
+    alt = re.sub(r"\\([\\\[\]])", r"\1", caption)
+    alt = " ".join(alt.split())[:180]
+    alt = re.sub(r"([\\\[\]])", r"\\\1", alt)
+    return f"![{alt}](/api/v1/source-figures/{figure_id})"
+
+
+def _figure_material(figure: dict) -> dict:
+    caption = figure["caption"] or figure["locator"]
+    return {
+        "id": figure["id"],
+        "source": figure["filename"],
+        "locator": figure["locator"],
+        "dimensions": f"{figure['width']}x{figure['height']}",
+        "context": caption,
+        "markdown": _figure_markdown(caption, figure["id"]),
+    }
+
+
+def _grounded(text: str, chunks: list[dict], figures: list[dict] | None = None) -> tuple[str, list[dict]]:
     allowed = {chunk["id"]: _citation(chunk) for chunk in chunks}
+    allowed_figures = {figure["id"]: figure for figure in (figures or [])}
     cited = {}
+
+    def figure(match):
+        if item := allowed_figures.get(match[2]):
+            alt = match[1].strip() or item["caption"] or item["locator"]
+            return _figure_markdown(alt, item["id"])
+        return ""
 
     def link(match):
         if citation := allowed.get(match[2]):
@@ -651,10 +710,13 @@ def _grounded(text: str, chunks: list[dict]) -> tuple[str, list[dict]]:
             return _link(citation)
         return ""
 
-    return CITATION_LINK.sub(link, text).strip(), list(cited.values())
+    cleaned = FIGURE_LINK.sub(figure, text)
+    cleaned = CITATION_LINK.sub(link, cleaned)
+    cleaned = re.sub(r"\n{3,}", "\n\n", cleaned).strip()
+    return cleaned, list(cited.values())
 
 
-def _summary_input(space_id: str, body: Summary) -> tuple[str, list[dict]]:
+def _summary_input(space_id: str, body: Summary) -> tuple[str, list[dict], list[dict]]:
     with db() as conn:
         require_space(conn, space_id)
         if body.source_ids:
@@ -677,9 +739,10 @@ def _summary_input(space_id: str, body: Summary) -> tuple[str, list[dict]]:
         raise HTTPException(422, "Import a source with readable text before summarizing.")
     if body.source_ids and set(body.source_ids) != {chunk["source_id"] for chunk in chunks}:
         raise HTTPException(422, "Some selected sources have no readable text in this scope.")
+    figures = source_figures(space_id, body.source_ids, body.module_id)[:MAX_SUMMARY_FIGURES]
     if noun is None and len({chunk["source_id"] for chunk in chunks}) == 1:
         noun = chunks[0]["filename"]
-    return body.title or (f"Summary of {noun}"[:180] if noun else "Study summary"), chunks
+    return body.title or (f"Summary of {noun}"[:180] if noun else "Study summary"), chunks, figures
 
 
 def _summary_material(chunks: list[dict]) -> tuple[list[dict], list[dict], bool]:
@@ -710,10 +773,16 @@ def _summary_material(chunks: list[dict]) -> tuple[list[dict], list[dict], bool]
 
 @router.post("/spaces/{space_id}/summaries", response_model=PendingJob, status_code=202)
 async def summarize(space_id: str, body: Summary):
-    title, chunks = await asyncio.to_thread(_summary_input, space_id, body)
+    title, chunks, figures = await asyncio.to_thread(_summary_input, space_id, body)
     materials, included, sampled = _summary_material(chunks)
     provider = get_provider()
-    key = _key("summary-v1", provider.status(), space_id, [chunk["id"] for chunk in chunks])
+    key = _key(
+        SUMMARY_CACHE_VERSION,
+        provider.status(),
+        space_id,
+        [chunk["id"] for chunk in chunks],
+        [fig["id"] for fig in figures],
+    )
     if body.model:
         key = _key(key, body.model)
     note_key = _key(key, title, body.module_id)
@@ -722,20 +791,23 @@ async def summarize(space_id: str, body: Summary):
         async with _serial(key):
             cached = _cached("summary", key)
             if cached is None:
-                fixture = "\n\n".join(
+                fixture_parts = [
                     f"{' '.join(chunk['text'][:320].split())} {_link(_citation(chunk))}"
                     for chunk in included[:8]
-                )
+                ]
+                if figures:
+                    fixture_parts.append(_figure_material(figures[0])["markdown"])
+                fixture = "\n\n".join(fixture_parts)
+                payload = {"sources": materials, "sampled_excerpts": sampled}
+                if figures:
+                    payload["figures"] = [_figure_material(fig) for fig in figures]
                 response = await provider.text(
-                    f"Write concise study notes in Markdown using only the supplied excerpts. {GROUNDING} "
-                    "Group related ideas, preserving core definitions, distinctions and caveats. Use "
-                    "section headings when useful and omit a document title. Treat sampled excerpts "
-                    "as partial coverage, and do not infer missing parts of any document.",
-                    {"sources": materials, "sampled_excerpts": sampled},
+                    SUMMARY_PROMPT,
+                    payload,
                     on_delta=_delta(job), model=body.model,
                     fixture=fixture,
                 )
-                markdown, citations = _grounded(response, included)
+                markdown, citations = _grounded(response, included, figures)
                 if not markdown or not citations:
                     raise HTTPException(422, "The summary did not cite any supplied evidence. Retry generation.")
                 if sampled:
