@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import { Node, mergeAttributes } from "@tiptap/core";
 import {
   NodeViewContent,
   NodeViewWrapper,
@@ -7,6 +8,7 @@ import {
 } from "@tiptap/react";
 import CodeBlock from "@tiptap/extension-code-block";
 import Image from "@tiptap/extension-image";
+import { ChevronDown, ChevronRight, Trash2 } from "lucide-react";
 
 const LIGHT_MERMAID_THEME = {
   background: "#fffefa",
@@ -262,5 +264,145 @@ export const EditorialImage = Image.extend({
 export const DiagramCodeBlock = CodeBlock.extend({
   addNodeView() {
     return ReactNodeViewRenderer(CodeBlockView);
+  },
+});
+
+const DEFAULT_RECALL_PLACEHOLDER = "Question? — Write the answer here";
+
+function extractRecallQuestion(node: ReactNodeViewProps["node"]): string {
+  const parts: string[] = [];
+  node.forEach((child) => {
+    if (child.isText) {
+      const isCitation = child.marks.some(
+        (m) =>
+          m.type.name === "link" &&
+          typeof m.attrs.href === "string" &&
+          m.attrs.href.startsWith("/api/v1/citations/"),
+      );
+      if (!isCitation && child.text) parts.push(child.text);
+    } else if (child.type.name === "inlineMath") {
+      parts.push(String(child.attrs.latex || ""));
+    }
+  });
+  const raw = parts.join("").replace(/\s+/g, " ").trim();
+  if (!raw) return "Click to write a self-check question and answer";
+
+  // Split on em-dash / en-dash / " - " separator used in Q&A self-checks
+  const dashSplit = raw.split(/\s+[—–-]\s+/);
+  if (dashSplit.length >= 2 && dashSplit[0].trim()) {
+    return dashSplit[0].trim();
+  }
+  // Fallback: split right after the first question mark
+  const qIndex = raw.indexOf("?");
+  if (qIndex > 0 && qIndex < raw.length - 1) {
+    return raw.slice(0, qIndex + 1).trim();
+  }
+  return raw.length > 110 ? raw.slice(0, 107).trimEnd() + "…" : raw;
+}
+
+function RecallToggleView({ node, deleteNode, editor }: ReactNodeViewProps) {
+  const initialText = node.textContent.trim();
+  const [open, setOpen] = useState(
+    () => !initialText || initialText === DEFAULT_RECALL_PLACEHOLDER,
+  );
+  const question = extractRecallQuestion(node);
+
+  return (
+    <NodeViewWrapper
+      className={open ? "note-recall open" : "note-recall"}
+      data-recall="true"
+      data-open={open ? "true" : "false"}
+    >
+      <div className="note-recall-header" contentEditable={false}>
+        <button
+          type="button"
+          className="note-recall-trigger"
+          aria-expanded={open}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => setOpen((v) => !v)}
+        >
+          <span className="note-recall-chevron" aria-hidden="true">
+            {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+          </span>
+          <span className="note-recall-copy">
+            <span className="note-recall-tag">Self-check</span>
+            <span className="note-recall-question">{question}</span>
+          </span>
+          <span className="note-recall-pill">
+            {open ? "Hide" : "Reveal"}
+          </span>
+        </button>
+        {editor.isEditable && (
+          <button
+            type="button"
+            className="icon quiet note-recall-remove"
+            aria-label="Remove self-check"
+            title="Remove self-check"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => deleteNode()}
+          >
+            <Trash2 size={14} />
+          </button>
+        )}
+      </div>
+      <div
+        className={
+          open ? "note-recall-body" : "note-recall-body note-recall-body-hidden"
+        }
+      >
+        <div className="note-recall-answer-label" contentEditable={false}>
+          Question &amp; answer{" "}
+          <span>(separate with &ldquo; — &rdquo; to hide the answer when collapsed)</span>
+        </div>
+        <NodeViewContent className="note-recall-content" />
+      </div>
+    </NodeViewWrapper>
+  );
+}
+
+export const RecallToggle = Node.create({
+  name: "recallToggle",
+  group: "block",
+  content: "inline*",
+  defining: true,
+  parseHTML() {
+    return [{ tag: "div[data-recall]" }, { tag: "details[data-recall]" }];
+  },
+  renderHTML({ HTMLAttributes }) {
+    return ["div", mergeAttributes(HTMLAttributes, { "data-recall": "true" }), 0];
+  },
+  addNodeView() {
+    return ReactNodeViewRenderer(RecallToggleView);
+  },
+  parseMarkdown(token, helpers) {
+    const content = token.tokens?.length
+      ? helpers.parseInline(token.tokens)
+      : token.text
+        ? [{ type: "text", text: token.text }]
+        : [];
+    return {
+      type: "recallToggle",
+      content,
+    };
+  },
+  renderMarkdown(node, helpers) {
+    return ":::recall\n" + helpers.renderChildren(node.content || []) + "\n:::";
+  },
+  markdownTokenizer: {
+    name: "recallToggle",
+    level: "block",
+    start: ":::recall",
+    tokenize(src, _tokens, lexer) {
+      const match = /^:::recall\n([\s\S]*?)\n:::(?:\n|$)/.exec(src);
+      if (match) {
+        const text = match[1].trim();
+        return {
+          type: "recallToggle",
+          raw: match[0],
+          text,
+          tokens: lexer.inlineTokens(text),
+        };
+      }
+    },
   },
 });

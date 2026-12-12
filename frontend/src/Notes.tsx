@@ -2,11 +2,11 @@ import TaskModel, { taskModel } from "./TaskModel";
 import MathEditor, { type MathEditorState, type MathMode } from "./MathEditor";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { Node, mergeAttributes, type Editor } from "@tiptap/core";
+import { type Editor } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
 import { TableKit } from "@tiptap/extension-table";
-import { DiagramCodeBlock, EditorialImage } from "./NoteBlocks";
+import { DiagramCodeBlock, EditorialImage, RecallToggle } from "./NoteBlocks";
 import {
   RevisionMarks,
   showRevisionMarks,
@@ -24,10 +24,10 @@ import {
   Code2,
   Heading2,
   Heading3,
-  HelpCircle,
   History,
   Italic,
   List,
+  ListCollapse,
   ListOrdered,
   ListTree,
   Minus,
@@ -43,42 +43,6 @@ import {
 } from "lucide-react";
 import { api, detailOf, post, runJob, type Job, type Note } from "./api";
 
-const RecallToggle = Node.create({
-  name: "recallToggle",
-  group: "block",
-  content: "inline*",
-  defining: true,
-  parseHTML() {
-    return [{ tag: "details[data-recall]" }];
-  },
-  renderHTML({ HTMLAttributes }) {
-    return [
-      "details",
-      mergeAttributes(HTMLAttributes, { "data-recall": "true" }),
-      ["summary", { contenteditable: "false" }, "Quick self-check"],
-      ["div", 0],
-    ];
-  },
-  parseMarkdown(token) {
-    return {
-      type: "recallToggle",
-      content: [{ type: "text", text: token.text || "Recall" }],
-    };
-  },
-  renderMarkdown(node, helpers) {
-    return ":::recall\n" + helpers.renderChildren(node.content || []) + "\n:::";
-  },
-  markdownTokenizer: {
-    name: "recallToggle",
-    level: "block",
-    start: ":::recall",
-    tokenize(src) {
-      const match = /^:::recall\n([\s\S]*?)\n:::(?:\n|$)/.exec(src);
-      if (match) return { type: "recallToggle", raw: match[0], text: match[1] };
-    },
-  },
-});
-
 type SlashItem = {
   id: string;
   label: string;
@@ -92,7 +56,7 @@ const SLASH_ITEMS: SlashItem[] = [
   { id: "heading2", label: "Section heading", hint: "Large topic divider (H2)", icon: Heading2 },
   { id: "heading3", label: "Subheading", hint: "Sub-concept heading (H3)", icon: Heading3 },
   { id: "callout", label: "Callout", hint: "Key intuition, TL;DR or caveat", icon: Quote },
-  { id: "recall", label: "Self-check toggle", hint: "Collapsible recall prompt", icon: HelpCircle },
+  { id: "recall", label: "Self-check Q&A", hint: "Question with hidden revealable answer", icon: ListCollapse },
   { id: "table", label: "Comparison table", hint: "3×3 table with header row", icon: Table2 },
   { id: "diagram", label: "Mermaid diagram", hint: "Flowchart, pipeline or concept map", icon: Workflow },
   { id: "code", label: "Code block", hint: "Monospace code or pseudocode", icon: Code2 },
@@ -868,14 +832,15 @@ export default function Notes({
             </button>
             <button
               type="button"
-              className="tb-btn"
-              title="Insert self-check recall toggle"
-              aria-label="Insert recall toggle"
+              className="tb-btn tb-btn-labeled"
+              title="Insert collapsible Q&A self-check (hides answer until clicked)"
+              aria-label="Insert self-check Q&A"
               disabled={busy}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => insertBlock("recall")}
             >
-              <HelpCircle size={15} />
+              <ListCollapse size={14} />
+              <span>Self-check</span>
             </button>
             <button
               type="button"
