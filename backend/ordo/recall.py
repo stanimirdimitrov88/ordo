@@ -338,7 +338,7 @@ async def generate(space_id: str, req: Generation):
     return start_job("recall.generate", work)
 
 
-def concept_summaries(conn, space_id, as_of):
+def concept_summaries(conn, space_id, as_of, module_id=None):
     rows = conn.execute("""
         SELECT c.id,c.title,sc.due_at,sc.current_card,sc.review_count,sc.misconception,
             (SELECT MIN(d.due_at) FROM deadlines d
@@ -349,9 +349,16 @@ def concept_summaries(conn, space_id, as_of):
                     JOIN source_versions v ON v.id=ch.version_id
                     JOIN module_sources ms ON ms.source_id=v.source_id
                     WHERE ce.concept_id=c.id AND ms.module_id=d.module_id))) AS deadline
-        FROM concepts c JOIN concept_schedules sc ON sc.concept_id=c.id WHERE c.space_id=?
+        FROM concepts c JOIN concept_schedules sc ON sc.concept_id=c.id
+        WHERE c.space_id=?
+          AND (? IS NULL OR EXISTS(
+                SELECT 1 FROM concept_evidence ce
+                JOIN chunks ch ON ch.id=ce.chunk_id
+                JOIN source_versions v ON v.id=ch.version_id
+                JOIN module_sources ms ON ms.source_id=v.source_id
+                WHERE ce.concept_id=c.id AND ms.module_id=?))
         ORDER BY sc.misconception DESC, deadline IS NULL, julianday(deadline),
-                 julianday(sc.due_at), c.title, c.id""", (as_of.isoformat(), space_id))
+                 julianday(sc.due_at), c.title, c.id""", (as_of.isoformat(), space_id, module_id, module_id))
     summaries = []
     for row in rows:
         item = dict(row)
@@ -382,11 +389,14 @@ def public_attempt(conn, space_id, attempt_id):
 
 
 @router.get("/queue", response_model=RecallQueue)
-def queue(space_id: str):
+def queue(space_id: str, module_id: str | None = None):
     as_of = now()
     with db() as conn:
         verify_space(conn, space_id)
-        concepts = concept_summaries(conn, space_id, as_of)
+        if module_id is not None:
+            get_row(conn, "SELECT id FROM modules WHERE id=? AND space_id=?",
+                    (module_id, space_id), "Module")
+        concepts = concept_summaries(conn, space_id, as_of, module_id=module_id)
         due = []
         for concept in concepts:
             if datetime.fromisoformat(concept["due_at"]) > as_of:

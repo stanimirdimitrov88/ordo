@@ -1528,6 +1528,22 @@
               "type": "string",
               "title": "Space Id"
             }
+          },
+          {
+            "name": "module_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Module Id"
+            }
           }
         ],
         "responses": {

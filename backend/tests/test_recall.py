@@ -139,3 +139,16 @@ def test_unknown_evidence_is_rejected(clock):
     pack.concepts[0].items[0].rubric[0].chunk_id = "foreign"
     with pytest.raises(ValueError, match="outside"):
         recall._validate_pack(pack,[chunk],["open"])
+
+
+def test_queue_filters_by_module(clock):
+    generate()
+    full = recall.queue("s")
+    assert len(full["concepts"]) == 2
+    assert len(full["due"]) == 2
+    scoped = recall.queue("s", module_id="m")
+    assert [c["title"] for c in scoped["concepts"]] == ["Carbon stores chemical energy."]
+    assert [d["title"] for d in scoped["due"]] == ["Carbon stores chemical energy."]
+    with pytest.raises(HTTPException) as e:
+        recall.queue("s", module_id="missing")
+    assert e.value.status_code == 404

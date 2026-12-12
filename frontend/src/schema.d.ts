@@ -2096,7 +2096,9 @@ export interface operations {
     };
     queue_api_v1_spaces__space_id__recall_queue_get: {
         parameters: {
-            query?: never;
+            query?: {
+                module_id?: string | null;
+            };
             header?: never;
             path: {
                 space_id: string;
